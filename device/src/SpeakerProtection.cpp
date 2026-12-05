@@ -3604,6 +3604,11 @@ int32_t SpeakerProtection::spkrProtProcessingMode(bool flag)
             goto exit;
         }
 
+#ifdef PAL_TFA98XX_SPEAKER_PROTECTION
+        updateTfaCustomPayload(miid);
+        goto exit;
+#endif
+
         // Set the operation mode for SP module
         PAL_DBG(LOG_TAG, "Operation mode for SP %d",
                         rm->mSpkrProtModeValue.operationMode);
@@ -3702,6 +3707,59 @@ exit:
     }
     return ret;
 }
+
+#ifdef PAL_TFA98XX_SPEAKER_PROTECTION
+/*
+ * The SP module runs the TFA98xx algorithm, which takes the Re25 measured
+ * by the amplifiers at the factory instead of the PAL calibration.
+ */
+void SpeakerProtection::updateTfaCustomPayload(uint32_t miid)
+{
+    PayloadBuilder builder;
+    struct param_id_tfa_re25_t re25 = {{0x00, 0x81, 0x05}};
+    struct mixer_ctl *ctl;
+    uint8_t *payload = NULL;
+    size_t payloadSize = 0;
+    int value[2] = {0};
+    int ret;
+
+    ctl = mixer_get_ctl_by_name(hwMixer, "TFA Calibration");
+    if (!ctl) {
+        PAL_ERR(LOG_TAG, "Invalid mixer control: TFA Calibration");
+        return;
+    }
+
+    for (unsigned int i = 0; i < 2 && i < mixer_ctl_get_num_values(ctl); i++)
+        value[i] = mixer_ctl_get_value(ctl, i);
+
+    if (value[0] <= 0) {
+        PAL_ERR(LOG_TAG, "Speaker not calibrated");
+        return;
+    }
+
+    for (int i = 0; i < 2; i++) {
+        uint32_t re = ((int64_t)value[i] << 13) / 1000;
+
+        re25.cmd[3 + i * 3] = (re >> 16) & 0xff;
+        re25.cmd[4 + i * 3] = (re >> 8) & 0xff;
+        re25.cmd[5 + i * 3] = re & 0xff;
+    }
+
+    builder.payloadSPConfig(&payload, &payloadSize, miid, PARAM_ID_TFA_DSP_CMD, &re25);
+    if (!payloadSize)
+        return;
+
+    if (customPayload) {
+        free(customPayload);
+        customPayload = NULL;
+        customPayloadSize = 0;
+    }
+    ret = updateCustomPayload(payload, payloadSize);
+    free(payload);
+    if (ret)
+        PAL_ERR(LOG_TAG, "updateCustomPayload Failed");
+}
+#endif
 
 void SpeakerProtection::updateSPcustomPayload()
 {
