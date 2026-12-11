@@ -3738,7 +3738,7 @@ void SpeakerProtection::updateTfaCustomPayload(uint32_t miid)
     }
 
     for (int i = 0; i < 2; i++) {
-        uint32_t re = ((int64_t)value[i] << 13) / 1000;
+        uint32_t re = ((int64_t)value[i] << 16) / 1000;
 
         re25.cmd[3 + i * 3] = (re >> 16) & 0xff;
         re25.cmd[4 + i * 3] = (re >> 8) & 0xff;
