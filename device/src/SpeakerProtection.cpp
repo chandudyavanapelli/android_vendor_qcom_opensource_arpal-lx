@@ -3227,6 +3227,11 @@ int SpeakerProtection::viTxSetupThreadLoop()
 
         flags = PCM_IN;
 
+#ifdef PAL_TFA98XX_SPEAKER_PROTECTION
+        // The feedback path runs the TFA module, not the VI module.
+        goto start_tx;
+#endif
+
         //Setting the mode of VI module
         modeConfg.num_speakers = numberOfChannels;
         switch (rm->mSpkrProtModeValue.operationMode) {
@@ -3406,6 +3411,9 @@ int SpeakerProtection::viTxSetupThreadLoop()
             }
         }
 
+#ifdef PAL_TFA98XX_SPEAKER_PROTECTION
+start_tx:
+#endif
         txPcm = pcm_open(rm->getVirtualSndCard(), pcmDevIdTx.at(0), flags, &config);
         if (!txPcm) {
             PAL_ERR(LOG_TAG, "txPcm open failed");
